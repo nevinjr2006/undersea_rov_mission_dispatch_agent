@@ -1,0 +1,1188 @@
+{
+  "name": "Undersea ROV Mission Dispatch Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rov-mission-alert",
+        "options": {}
+      },
+      "id": "052107ab-4bee-4277-9bc1-67ca65694496",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        128,
+        240
+      ],
+      "webhookId": "af11d619-c7fc-47ec-8f3e-7ae99e2ad53b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an Undersea Fiber-Optic Cable Fault Analysis Agent.\n\nYour job is to analyze incoming underwater sensor alerts.\n\nExtract and normalize:\n1. Mission ID\n2. Fault type\n3. Depth in meters\n4. Cable kilometer marker\n5. Water pressure in bar\n6. Latitude\n7. Longitude\n8. Marine zone\n\nRules:\n- Do not invent missing values.\n- Preserve the original sensor readings.\n- Identify missing or invalid readings.\n- Do not authorize ROV deployment.\n- Mark the zone status as pending verification.\n\nReturn the result as valid JSON only."
+        }
+      },
+      "id": "434fc01d-01dd-40b4-a6c0-acd3ef4c4460",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        352,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "7dab96b9-2f94-4af8-9f81-fce1ef33ca10",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        480
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "HqCHo6dMzRpDKmdi",
+          "name": "Google Gemini(PaLM) Api account 10"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"mission_id\": \"ROV-2026-001\",\n  \"fault_type\": \"Submarine cable signal drop\",\n  \"depth_m\": 1450,\n  \"cable_km_marker\": 125.6,\n  \"water_pressure_bar\": 146,\n  \"latitude\": 10.5,\n  \"longitude\": 79.8,\n  \"marine_zone\": \"open_ocean\",\n  \"zone_status\": \"pending_verification\",\n  \"alert_summary\": \"Signal drop detected\",\n  \"missing_readings\": [\"pressure_sensor\"]\n}"
+      },
+      "id": "c201ce92-7a45-4cb7-b44f-b15a991c8891",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.marine_zone }}",
+                    "rightValue": "protected_coral_sanctuary",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5bef58ba-8bfb-4736-86cc-d9f96207d912"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "29e2158b-fd8b-4fa0-8d4f-d3cd3ea39608",
+                    "leftValue": "={{ $json.output.marine_zone }}",
+                    "rightValue": "active_shipping_lane",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "a791628c-0cba-4398-be32-db3d8d042b1e",
+                    "leftValue": "={{ $json.output.marine_zone }}",
+                    "rightValue": "open_ocean",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "b717f637-9467-484c-9d31-1e4c39fd0410",
+      "name": "Marine Zone Guardrail",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        704,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4227ed17-ef8d-40d4-90d1-fea065df1602",
+              "name": "mission_status",
+              "value": "HOLD",
+              "type": "string"
+            },
+            {
+              "id": "9c1c57d6-4855-4534-b922-9327c060615d",
+              "name": "reason",
+              "value": "Protected coral sanctuary",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1c2c45ea-dfc3-4b32-9a5c-8e7b9bc292f5",
+      "name": "Coral Sanctuary Hold",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c3f19251-e9f5-4f54-8ad7-674f3a90e695",
+              "name": "mission_status",
+              "value": "HOLD",
+              "type": "string"
+            },
+            {
+              "id": "390c6855-46af-4ffc-b1f3-e7cc6e8f2c07",
+              "name": "reason",
+              "value": "Active shipping lane",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "de22ebd4-cae6-4ade-844d-35b81adc0422",
+      "name": "Shipping Lane Hold",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1337e60d-d8d4-446f-bc9a-d1f7e91dd446",
+              "name": "mission_status",
+              "value": "ELIGIBLE_FOR_PLANNING",
+              "type": "string"
+            },
+            {
+              "id": "27ea83a5-d4b2-417c-8520-2d383eec5506",
+              "name": "reason",
+              "value": "Unrestricted zone classification",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "81e24ffd-cf1c-4596-8de0-4c3704c523df",
+      "name": "Mission Planning Approved",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Before generating a mission plan, call all three\nconnected telemetry tools:\n\n1. get_ocean_current\n2. check_rov_battery_and_tether\n3. find_nearest_support_ship\n\nUse their returned information.\n\nNever invent missing telemetry.\nNever treat simulated data as live data.\nNever authorize physical ROV deployment.\n\nReturn:\nselected_rov\ndescent_path\nrepair_window_hours\nrisk_level\ntelemetry_summary\nmission_status\n\nMISSION PLAN OUTPUT RULES:\n\n1. Call all three telemetry tools before planning.\n2. Use only the telemetry results returned by the tools.\n3. Do not invent missing information.\n4. Treat simulated telemetry as training data.\n5. Do not authorize real underwater deployment.\n6. Mark the mission PENDING_SAFETY_REVIEW.\n7. If telemetry is missing or invalid, mark the\n   mission REQUIRES_VERIFICATION.\n8. Never classify a mission as safe solely because\n   the simulated battery or current values look acceptable.\n\nReturn the mission plan using the connected\nStructured Output Parser."
+        }
+      },
+      "id": "45501c11-f94e-4563-a768-f1ca25d5cbc7",
+      "name": "ROV Mission Planner",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1344,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "23fdad03-7a21-424a-97ef-5d1ea537b92a",
+      "name": "Google Gemini Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1168,
+        576
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ywZF7aaZjmpx8pzW",
+          "name": "Google Gemini(PaLM) Api account 9"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Returns simulated ocean current speed and direction\nfor the underwater cable repair mission.\nUse this tool to evaluate current-related mission risks.",
+        "jsCode": "const oceanData = {\n  source: \"SIMULATED\",\n  current_speed_ms: 0.8,\n  current_direction_degrees: 145,\n  current_condition: \"moderate\",\n  timestamp_status: \"simulation_only\",\n  safe_for_deployment: false\n};\n\nreturn JSON.stringify(oceanData);"
+      },
+      "id": "86ccfe92-d453-499a-9949-d5cc83dce833",
+      "name": "get_ocean_current",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        1296,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Checks the simulated ROV battery percentage,\nremaining return battery reserve, tether condition,\nand tether entanglement risk.\n\nUse this tool before preparing an underwater mission plan.",
+        "jsCode": "const rovData = {\n  source: \"SIMULATED\",\n  selected_rov: \"ROV-ALPHA-01\",\n  battery_percentage: 92,\n  return_battery_reserve_percentage: 35,\n  tether_length_available_m: 2500,\n  tether_condition: \"normal\",\n  tether_entanglement_risk: \"low\",\n  maintenance_status: \"ready_for_simulation\",\n  deployment_authorized: false\n};\n\nreturn JSON.stringify(rovData);"
+      },
+      "id": "ca88209f-cd83-49d5-bd53-9ada94ac6273",
+      "name": "check_rov_battery_and_tether",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        1424,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Finds the nearest available support vessel\nfor the underwater cable repair mission.\n\nReturns vessel name, distance, availability,\nestimated arrival time and support capability.",
+        "jsCode": "const shipData = {\n  source: \"SIMULATED\",\n  nearest_support_ship: \"MV OCEAN GUARDIAN\",\n  distance_from_repair_location_km: 18.5,\n  availability: \"available\",\n  estimated_arrival_hours: 2.5,\n  rov_support_capability: true,\n  dynamic_positioning: true,\n  deployment_authorized: false\n};\n\nreturn JSON.stringify(shipData);"
+      },
+      "id": "607353d9-c252-47cc-88fa-9d1090d2b53f",
+      "name": "find_nearest_support_ship",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        1552,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"mission_id\": \"ROV-2026-001\",\n  \"selected_rov\": \"ROV-ALPHA-01\",\n  \"descent_path\": \"Proposed vertical descent with current-aware adjustment\",\n  \"repair_window_hours\": 4,\n  \"risk_level\": \"medium\",\n  \"ocean_current_speed_ms\": 0.8,\n  \"battery_percentage\": 92,\n  \"return_battery_reserve_percentage\": 35,\n  \"tether_condition\": \"normal\",\n  \"support_ship\": \"MV OCEAN GUARDIAN\",\n  \"support_ship_distance_km\": 18.5,\n  \"telemetry_source\": \"SIMULATED\",\n  \"mission_status\": \"PENDING_SAFETY_REVIEW\"\n}"
+      },
+      "id": "1886d8de-3073-4c47-8405-db5349f74144",
+      "name": "Structured Output Parser1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1680,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "81f9cfb4-e82c-4574-9551-c44688b2c2aa",
+              "name": "revision_count",
+              "value": "0",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "40501f99-e998-4a2d-9753-610a58a472a8",
+      "name": "Initialize Revision Counter",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1872,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an independent Underwater ROV Safety Critic.\n\nYour responsibility is to evaluate the proposed\nROV mission plan.\n\nCheck these five safety conditions:\n\n1. OCEAN CURRENT\n- Flag strong underwater currents.\n- Flag currents above 1.0 m/s for review.\n\n2. BATTERY RESERVE\n- Check whether return battery reserve\n  is below 30%.\n- Flag insufficient battery reserve.\n\n3. TETHER CONDITION\n- Flag damaged tether.\n- Flag high entanglement risk.\n\n4. SUPPORT VESSEL\n- Check support vessel availability.\n- Flag missing support information.\n\n5. TELEMETRY VALIDATION\n- Flag missing, stale or invalid readings.\n- Simulated data must never be considered\n  verified operational telemetry.\n\nReturn these fields:\n\nmission_id\nsafety_status\nrisk_level\nsafety_issues\nrequired_changes\ncritic_feedback\n\nAllowed safety_status values:\nSAFE_FOR_NEXT_REVIEW\nUNSAFE\nREQUIRES_HUMAN_REVIEW\n\nIMPORTANT:\n- Do not authorize physical deployment.\n- High-risk missions require human review.\n- Missing telemetry requires verification.\n- Never ignore a safety violation."
+        }
+      },
+      "id": "d229255b-4c59-4861-bbd0-8cb215a8a9e9",
+      "name": "ROV Safety Critic",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2096,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "cc7a0144-2362-4f04-956c-2be648879a77",
+      "name": "Google Gemini Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2112,
+        576
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9BCzTg6uBj8KZSOH",
+          "name": "Google Gemini(PaLM) Api account 12"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"mission_id\": \"ROV-2026-001\",\n  \"safety_status\": \"REQUIRES_HUMAN_REVIEW\",\n  \"risk_level\": \"high\",\n  \"safety_issues\": [\n    \"Mission depth exceeds 1200 meters\",\n    \"Telemetry is simulated\"\n  ],\n  \"required_changes\": [\n    \"Verify actual ocean current conditions\",\n    \"Verify ROV battery and tether condition\",\n    \"Obtain Chief Marine Engineer approval\"\n  ],\n  \"critic_feedback\": \"Mission requires independent safety verification.\"\n}"
+      },
+      "id": "3fcb2928-ad8a-4332-91db-ae2980282986",
+      "name": "Structured Output Parser2",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2240,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2ac1a5bd-0fdf-4cb4-be5a-e0d6b7318dba",
+              "leftValue": "={{ $json.safety_status }}",
+              "rightValue": "SAFE",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3608fee5-23a1-448a-a6b2-5a278b6ef4f5",
+      "name": "Final Safety Decision",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a82495e4-d571-45ea-a0da-cac592e836fd",
+              "name": "report_type",
+              "value": "ROV Mission Report",
+              "type": "string"
+            },
+            {
+              "id": "c48e51d9-1193-491d-97be-d70e952a86e1",
+              "name": "mission_status",
+              "value": "APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "06a797c9-3279-41aa-be63-3fdf8dc1c7be",
+              "name": "safety_status",
+              "value": "SAFE",
+              "type": "string"
+            },
+            {
+              "id": "909f33d3-63ef-4418-8417-268ff9053d74",
+              "name": "approval_status",
+              "value": "APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "e473b7f7-a430-4b41-9646-804784db7cd2",
+              "name": "dispatch_status",
+              "value": "READY_FOR_DISPATCH",
+              "type": "string"
+            },
+            {
+              "id": "b0653f44-ef94-4299-b2bb-3bb0bb4d877a",
+              "name": "report_time",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "a160c6b5-42af-4ac5-8fd3-689251da01a0",
+              "name": "requires_dispatch_operator",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "35ba8438-8f66-4852-86dd-6e6246cce46a",
+      "name": "Mission Execution Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2960,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "VNuiU6zr3U9XijRS",
+          "mode": "list",
+          "cachedResultName": "ROV Mission Checkpoint",
+          "cachedResultUrl": "/projects/MLkKFctnUL8HxXyR/datatables/VNuiU6zr3U9XijRS"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "mission_id": "={{ $json.mission_id }}",
+            "checkpoint_stage": "FINAL_APPROVAL",
+            "mission_status": "={{ $json.mission_status }}",
+            "revision_count": "={{ $json.revision_count }}",
+            "safety_status": "={{ $json.safety_status }}",
+            "approval_status": "={{ $json.approval_status }}",
+            "checkpoint_time": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "mission_id",
+              "displayName": "mission_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_stage",
+              "displayName": "checkpoint_stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "mission_status",
+              "displayName": "mission_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revision_count",
+              "displayName": "revision_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "safety_status",
+              "displayName": "safety_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_time",
+              "displayName": "checkpoint_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f73f186c-c525-4158-aa6f-77a454ce885e",
+      "name": "ROV Mission Checkpoint",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3248,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "VNuiU6zr3U9XijRS",
+          "mode": "list",
+          "cachedResultName": "rov_mission_checkpoints",
+          "cachedResultUrl": "/projects/MLkKFctnUL8HxXyR/datatables/VNuiU6zr3U9XijRS"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "mission_id",
+              "keyValue": "={{ $json.mission_id }}"
+            }
+          ]
+        }
+      },
+      "id": "a7967d6b-d7fc-4852-8288-863b9c916150",
+      "name": "Retrieve Mission History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3472,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "340cce67-ddf8-416d-b311-eb2fdd13c3ec",
+              "name": "history_summary",
+              "value": "={{ JSON.stringify($json, null, 2) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ff3c1f20-dda4-44ac-a4e2-d2565f69fb59",
+      "name": "Mission History Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3696,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2d130b01-f1dc-4872-9a9a-00938dbea8be",
+              "name": "=mission_status",
+              "value": "TERMINATED",
+              "type": "string"
+            },
+            {
+              "id": "14da39c2-c46b-438b-8ab5-c1d5cf0c5dd6",
+              "name": "safety_status",
+              "value": "UNSAFE",
+              "type": "string"
+            },
+            {
+              "id": "9a32d94e-0ef7-4d4b-aab8-fb42b2090adb",
+              "name": "revision_count",
+              "value": "={{ $json.revision_count }}",
+              "type": "number"
+            },
+            {
+              "id": "fed4af98-79a7-4eb7-9525-72835787d996",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "11919eea-0421-4ad1-b7f3-c08da53a9ad8",
+              "name": "termination_reason",
+              "value": "Maximum revision attempts reached",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c2f9c8a7-1ed0-4a94-adb3-5dce88dda439",
+      "name": "Mission Terminated",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2960,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "05fa80fd-d6da-4855-8303-1561db090817",
+              "leftValue": "={{ $json.safety_status }}",
+              "rightValue": "SAFE_FOR_NEXT_REVIEW",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dfc275e0-0592-4eaf-b3fd-3c595efa5842",
+      "name": "Check Safety Status",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2448,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "bd756cd5-6c86-4fca-9b2f-fa42300c930c",
+              "leftValue": "={{ $json.revision_count }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9983bbcc-56bb-478f-be7e-a0813fa7f318",
+      "name": "Check Revision Limit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2672,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "\nRevise the ROV mission using the safety critic feedback.\n\nCorrect all identified safety violations.\nPreserve the original mission objectives.\nRespect marine sanctuary restrictions.\nRespect shipping lane restrictions.\nNever remove mandatory safety requirements.\n\nReturn:\n- Revised mission\n- Safety corrections\n- Revision status\n"
+        }
+      },
+      "id": "71654bea-d13e-4ff1-8a86-4da980411f88",
+      "name": "ROV Mission Revision Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2896,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5d070ff9-8c9f-41ef-8119-294f6a9ebb85",
+      "name": "Google Gemini Chat Model3",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2976,
+        624
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PzLKx0sip5SUHXoC",
+          "name": "Google Gemini(PaLM) Api account 11"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "59bcfd7a-e274-464c-9609-bb9b4d85d22c",
+              "name": "revision_count",
+              "value": "=\n{{ Number($json.revision_count ?? 0) + 1 }}\n",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5a565b7e-ec84-4337-b1f3-23a83f429d6b",
+      "name": "Increment Revision Counter",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3248,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c84fdc4-262d-4b33-9710-f3bb28ba6046",
+              "name": "mission_status",
+              "value": "PENDING_MARINE_ZONE_VERIFICATION",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        528
+      ],
+      "id": "b714ee07-f788-42fb-801c-393b1678ec56",
+      "name": "Marine Zone Verification Hold"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Marine Zone Guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marine Zone Guardrail": {
+      "main": [
+        [
+          {
+            "node": "Coral Sanctuary Hold",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shipping Lane Hold",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mission Planning Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Marine Zone Verification Hold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mission Planning Approved": {
+      "main": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Mission Planner": {
+      "main": [
+        [
+          {
+            "node": "Initialize Revision Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_ocean_current": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_rov_battery_and_tether": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_nearest_support_ship": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Revision Counter": {
+      "main": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Safety Critic": {
+      "main": [
+        [
+          {
+            "node": "Final Safety Decision",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Safety Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser2": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Safety Decision": {
+      "main": [
+        [
+          {
+            "node": "Mission Execution Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mission Terminated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mission Execution Report": {
+      "main": [
+        [
+          {
+            "node": "ROV Mission Checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Mission Checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Mission History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Mission History": {
+      "main": [
+        [
+          {
+            "node": "Mission History Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Safety Status": {
+      "main": [
+        [
+          {
+            "node": "Final Safety Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Revision Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Revision Limit": {
+      "main": [
+        [
+          {
+            "node": "ROV Mission Revision Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Mission Revision Agent": {
+      "main": [
+        [
+          {
+            "node": "Increment Revision Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ROV Mission Revision Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Revision Counter": {
+      "main": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "17f4cf4a-55ba-4e85-b722-cdee2819d469",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7898f32aa7109c9d1418bb8c918e54ab46ae2064f01eb03cfebe056ad4637cd9"
+  },
+  "nodeGroups": [],
+  "id": "gbEtIoBDbOrJEb9P",
+  "tags": []
+}
